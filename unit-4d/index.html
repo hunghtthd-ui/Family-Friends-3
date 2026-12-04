@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive English Practice: -all Words & Sentences</title>
+    <!-- Tailwind CSS for modern, responsive styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Nunito for friendly, clear educational typography -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Tone.js for synthesized audio feedback (no external audio URLs needed) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+            min-height: 100vh;
+            user-select: none;
+        }
+        
+        /* Custom animations for interactive feedback */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 15px rgba(59, 130, 246, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+        }
+        
+        .audio-btn-pulse {
+            animation: pulse-ring 2s infinite;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .animate-pop {
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* Word chip styling for Part 2 */
+        .word-chip {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 0 #cbd5e1;
+        }
+        .word-chip:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #cbd5e1;
+        }
+        .word-chip-selected {
+            box-shadow: 0 4px 0 #3b82f6;
+        }
+        .word-chip-selected:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 #3b82f6;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-center p-4 sm:p-6">
+
+    <!-- Main Container -->
+    <main class="w-full max-w-3xl bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden transition-all duration-300">
+        
+        <!-- Header & Progress Bar -->
+        <header class="bg-slate-900 text-white p-5 sm:p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div>
+                    <span id="part-badge" class="inline-block px-3 py-1 bg-blue-500 text-white text-xs font-extrabold uppercase tracking-wider rounded-full mb-1">
+                        Part 1 of 2
+                    </span>
+                    <h1 id="header-title" class="text-xl sm:text-2xl font-extrabold tracking-tight">
+                        Listening Comprehension
+                    </h1>
+                </div>
+                <div class="flex items-center gap-3 self-start sm:self-center">
+                    <div class="bg-slate-800 px-4 py-2 rounded-2xl border border-slate-700 text-sm font-bold">
+                        Question <span id="q-current" class="text-blue-400">1</span> / <span id="q-total">6</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Progress Track -->
+            <div class="w-full bg-slate-800 h-3 rounded-full overflow-hidden">
+                <div id="progress-bar" class="bg-gradient-to-r from-blue-400 to-indigo-500 h-full transition-all duration-500 ease-out rounded-full" style="width: 0%"></div>
+            </div>
+        </header>
+
+        <!-- Welcome / Audio Permission Overlay (Needed for browser autoplay policies) -->
+        <div id="start-screen" class="p-8 sm:p-12 text-center">
+            <div class="w-20 h-20 bg-blue-100 text-blue-600 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-inner">
+                <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                </svg>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-slate-800 mb-3">Ready to Practice English?</h2>
+            <p class="text-slate-600 max-w-md mx-auto mb-8 text-base sm:text-lg leading-relaxed">
+                Listen carefully to the pronunciation in <strong>Part 1</strong>, then unscramble the words to build complete sentences in <strong>Part 2</strong>.
+            </p>
+            <button id="start-btn" class="w-full sm:w-auto px-10 py-4 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-extrabold text-lg rounded-2xl shadow-lg shadow-blue-200 transition-all cursor-pointer">
+                Start Exercise
+            </button>
+            <p class="text-xs text-slate-400 mt-4">Tip: Press <kbd class="px-2 py-0.5 bg-slate-100 border border-slate-300 rounded text-slate-600 font-sans">Enter</kbd> on your keyboard to check answers or continue!</p>
+        </div>
+
+        <!-- Quiz Active Workspace -->
+        <div id="quiz-screen" class="hidden p-6 sm:p-10">
+            
+            <!-- Instruction & Attempts Indicator -->
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
+                <p id="instruction-text" class="text-slate-500 font-bold text-sm sm:text-base">
+                    Listen to the word and choose the correct option:
+                </p>
+                <div id="attempts-badge" class="text-xs font-extrabold px-3 py-1.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-200">
+                    Mistakes: <span id="mistake-count">0</span> / 3
+                </div>
+            </div>
+
+            <!-- Central Audio Button -->
+            <div class="flex flex-col items-center justify-center my-6">
+                <button id="play-audio-btn" aria-label="Listen to audio" class="audio-btn-pulse group relative w-24 h-24 sm:w-28 sm:h-28 bg-gradient-to-br from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white rounded-full flex flex-col items-center justify-center shadow-xl shadow-blue-200 transition-transform active:scale-95 cursor-pointer">
+                    <svg class="w-10 h-10 sm:w-12 sm:h-12 mb-1 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                    </svg>
+                    <span class="text-xs font-extrabold uppercase tracking-wider">Listen</span>
+                </button>
+                <span class="text-xs text-slate-400 mt-3 font-semibold">Click icon to replay slow pronunciation</span>
+            </div>
+
+            <!-- PART 1: Multiple Choice Options -->
+            <div id="part1-container" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-8">
+                <!-- Options injected dynamically -->
+            </div>
+
+            <!-- PART 2: Sentence Unscramble Area -->
+            <div id="part2-container" class="hidden mt-6 space-y-6">
+                <!-- Target Slots Box -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Your Sentence (Click a word to remove):</span>
+                        <button id="clear-slots-btn" class="text-xs font-bold text-slate-500 hover:text-rose-600 transition-colors cursor-pointer">
+                            Clear All
+                        </button>
+                    </div>
+                    <div id="sentence-slots" class="min-h-[76px] p-4 bg-slate-50 border-2 border-dashed border-slate-300 rounded-2xl flex flex-wrap items-center gap-2.5 transition-colors">
+                        <!-- Slots injected dynamically -->
+                    </div>
+                </div>
+
+                <!-- Word Bank -->
+                <div>
+                    <span class="block text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2">Word Bank (Click words in order):</span>
+                    <div id="word-bank" class="min-h-[68px] p-4 bg-blue-50/50 border border-blue-100 rounded-2xl flex flex-wrap items-center justify-center gap-2.5">
+                        <!-- Scrambled word chips injected dynamically -->
+                    </div>
+                </div>
+
+                <!-- Check Answer Button -->
+                <div class="flex justify-center pt-2">
+                    <button id="check-sentence-btn" class="w-full sm:w-auto px-8 py-3.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-extrabold text-base rounded-2xl shadow-md transition-all active:scale-95 cursor-pointer">
+                        Check Answer
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hint / Answer Reveal Banner (Shown after > 3 mistakes) -->
+            <div id="hint-banner" class="hidden mt-6 p-4 bg-amber-50 border-2 border-amber-300 rounded-2xl text-center animate-pop">
+                <p class="text-xs font-extrabold uppercase tracking-wider text-amber-700 mb-1">Maximum attempts reached! Please practice the correct answer:</p>
+                <p id="correct-answer-display" class="text-lg sm:text-xl font-black text-slate-900"></p>
+                <p class="text-xs text-amber-800 mt-1 font-semibold">Now enter or select the correct answer above to proceed.</p>
+            </div>
+
+            <!-- Feedback Message & Next Button Area -->
+            <div id="feedback-area" class="hidden mt-8 p-5 rounded-2xl border-2 flex flex-col sm:flex-row items-center justify-between gap-4 animate-pop">
+                <div class="flex items-center gap-3 text-center sm:text-left">
+                    <div id="feedback-icon" class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0">
+                        <!-- Icon injected dynamically -->
+                    </div>
+                    <div>
+                        <h3 id="feedback-title" class="text-xl font-black"></h3>
+                        <p id="feedback-subtitle" class="text-sm font-semibold opacity-90"></p>
+                    </div>
+                </div>
+                <button id="next-btn" class="w-full sm:w-auto px-7 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl shadow-md transition-all active:scale-95 cursor-pointer shrink-0">
+                    Next Question &rarr;
+                </button>
+            </div>
+
+        </div>
+
+        <!-- Final Results & Statistics Screen -->
+        <div id="results-screen" class="hidden p-6 sm:p-10">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-emerald-100 text-emerald-600 mb-4 shadow-inner">
+                    <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                </div>
+                <h2 class="text-3xl font-black text-slate-900">Exercise Completed!</h2>
+                <p class="text-slate-500 font-semibold mt-1">Here is your detailed performance summary</p>
+            </div>
+
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-3 gap-3 sm:gap-4 mb-8">
+                <div class="bg-slate-50 border border-slate-200 p-4 rounded-2xl text-center">
+                    <span class="block text-xs font-extrabold uppercase text-slate-400">Total Questions</span>
+                    <span id="stat-total" class="text-2xl sm:text-3xl font-black text-slate-800 mt-1 block">11</span>
+                </div>
+                <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-2xl text-center">
+                    <span class="block text-xs font-extrabold uppercase text-emerald-600">Correct (1st Try)</span>
+                    <span id="stat-correct" class="text-2xl sm:text-3xl font-black text-emerald-700 mt-1 block">0</span>
+                </div>
+                <div class="bg-rose-50 border border-rose-200 p-4 rounded-2xl text-center">
+                    <span class="block text-xs font-extrabold uppercase text-rose-600">Needed Retry</span>
+                    <span id="stat-incorrect" class="text-2xl sm:text-3xl font-black text-rose-700 mt-1 block">0</span>
+                </div>
+            </div>
+
+            <!-- Detailed Itemized Breakdown -->
+            <div class="mb-8">
+                <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-500 mb-3">Question-by-Question Breakdown</h3>
+                <div id="results-list" class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                    <!-- Detailed rows injected dynamically -->
+                </div>
+            </div>
+
+            <!-- Restart Button -->
+            <div class="text-center">
+                <button id="restart-btn" class="w-full sm:w-auto px-10 py-4 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-lg rounded-2xl shadow-lg shadow-blue-200 transition-all active:scale-95 cursor-pointer">
+                    Practice Again (New Order)
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        /**
+         * ============================================================================
+         * DATA & CONFIGURATION
+         * ============================================================================
+         */
+        const PART1_WORDS = ["all", "mall", "small", "tall", "wall", "ball"];
+
+        const PART2_SENTENCES = [
+            "He is playing with a big ball.",
+            "There are three posters on the wall.",
+            "We are going to the shopping mall.",
+            "The giraffe at the zoo is tall.",
+            "She is wearing a small T-shirt."
+        ];
+
+        const PRAISE_PHRASES = ["Well done", "Good job", "Excellent", "Very good"];
+        const MAX_MISTAKES = 3;
+
+        /**
+         * ============================================================================
+         * STATE MANAGEMENT
+         * ============================================================================
+         */
+        const state = {
+            currentPart: 1, // 1 or 2
+            part1Questions: [],
+            part2Questions: [],
+            currentIndex: 0,
+            mistakesOnCurrent: 0,
+            isQuestionSolved: false,
+            // Track previous order to guarantee a non-repeating sequence on restart
+            lastPart1Order: "",
+            lastPart2Order: "",
+            // Part 2 interactive state
+            availableTokens: [], // { id, text, used }
+            selectedTokens: [],  // array of token objects
+            // Analytics / Results
+            resultsLog: [] // { part, prompt, correctFirstTry, mistakes }
+        };
+
+        /**
+         * ============================================================================
+         * AUDIO ENGINE (Web Speech API + Tone.js Sound Effects)
+         * ============================================================================
+         */
+        let preferredFemaleVoice = null;
+
+        function loadVoices() {
+            const voices = window.speechSynthesis.getVoices();
+            if (!voices.length) return;
+
+            // Prioritize clear English female voices across Windows, macOS, iOS, and Android
+            const femaleKeywords = [
+                "Google US English",
+                "Samantha",
+                "Microsoft Zira",
+                "Victoria",
+                "Karen",
+                "Moira",
+                "Tessa",
+                "Female",
+                "Woman"
+            ];
+
+            for (const keyword of femaleKeywords) {
+                const match = voices.find(v => v.lang.startsWith("en") && v.name.includes(keyword));
+                if (match) {
+                    preferredFemaleVoice = match;
+                    break;
+                }
+            }
+
+            // Fallback to any English voice if no specific female identifier matched
+            if (!preferredFemaleVoice) {
+                preferredFemaleVoice = voices.find(v => v.lang.startsWith("en-US")) || voices.find(v => v.lang.startsWith("en"));
+            }
+        }
+
+        if ("speechSynthesis" in window) {
+            loadVoices();
+            window.speechSynthesis.onvoiceschanged = loadVoices;
+        }
+
+        function speakText(text) {
+            if (!("speechSynthesis" in window)) return;
+            
+            // Cancel any ongoing speech so rapid clicks don't queue up
+            window.speechSynthesis.cancel();
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            if (preferredFemaleVoice) {
+                utterance.voice = preferredFemaleVoice;
+            }
+            utterance.lang = "en-US";
+            utterance.rate = 0.78;  // Slow and clear for learners
+            utterance.pitch = 1.08; // Slightly warm female pitch
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // Synthesized Sound Effects using Tone.js
+        async function playSuccessSound() {
+            try {
+                await Tone.start();
+                const synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "triangle" },
+                    envelope: { attack: 0.02, decay: 0.15, sustain: 0.1, release: 0.4 }
+                }).toDestination();
+                
+                const now = Tone.now();
+                synth.triggerAttackRelease("C5", "16n", now);
+                synth.triggerAttackRelease("E5", "16n", now + 0.09);
+                synth.triggerAttackRelease("G5", "16n", now + 0.18);
+                synth.triggerAttackRelease("C6", "8n", now + 0.27);
+            } catch (e) {
+                console.warn("Audio feedback skipped:", e);
+            }
+        }
+
+        async function playErrorSound() {
+            try {
+                await Tone.start();
+                const synth = new Tone.Synth({
+                    oscillator: { type: "sawtooth" },
+                    envelope: { attack: 0.01, decay: 0.2, sustain: 0, release: 0.2 }
+                }).toDestination();
+                
+                const now = Tone.now();
+                synth.triggerAttackRelease("E3", "16n", now);
+                synth.triggerAttackRelease("C3", "8n", now + 0.12);
+            } catch (e) {
+                console.warn("Audio feedback skipped:", e);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * UTILITY FUNCTIONS
+         * ============================================================================
+         */
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // Ensures the newly shuffled list never matches the immediately preceding session's order
+        function shuffleDifferentFrom(array, previousSignature) {
+            if (array.length <= 1) return [...array];
+            let candidate = shuffleArray(array);
+            let attempts = 0;
+            while (candidate.join("|") === previousSignature && attempts < 15) {
+                candidate = shuffleArray(array);
+                attempts++;
+            }
+            return candidate;
+        }
+
+        // Tokenize sentence into words (keeping punctuation attached to the final word)
+        function tokenizeSentence(sentence) {
+            return sentence.trim().split(/\s+/);
+        }
+
+        /**
+         * ============================================================================
+         * QUIZ INITIALIZATION & FLOW
+         * ============================================================================
+         */
+        function initQuiz() {
+            // 1. Randomize Part 1 words (different from previous attempt)
+            const shuffledWords = shuffleDifferentFrom(PART1_WORDS, state.lastPart1Order);
+            state.lastPart1Order = shuffledWords.join("|");
+
+            state.part1Questions = shuffledWords.map(targetWord => {
+                // Pick 2 distinct distractors from the remaining words
+                const distractors = shuffleArray(PART1_WORDS.filter(w => w !== targetWord)).slice(0, 2);
+                const options = shuffleArray([targetWord, ...distractors]);
+                return {
+                    target: targetWord,
+                    options: options
+                };
+            });
+
+            // 2. Randomize Part 2 sentences (different from previous attempt)
+            const shuffledSentences = shuffleDifferentFrom(PART2_SENTENCES, state.lastPart2Order);
+            state.lastPart2Order = shuffledSentences.join("|");
+
+            state.part2Questions = shuffledSentences.map(sentence => {
+                const tokens = tokenizeSentence(sentence);
+                // Ensure scrambled order is not already solved
+                let scrambled = shuffleArray(tokens);
+                let tries = 0;
+                while (scrambled.join(" ") === tokens.join(" ") && tries < 15) {
+                    scrambled = shuffleArray(tokens);
+                    tries++;
+                }
+                return {
+                    sentence: sentence,
+                    tokens: tokens,
+                    scrambled: scrambled
+                };
+            });
+
+            // Reset state counters
+            state.currentPart = 1;
+            state.currentIndex = 0;
+            state.resultsLog = [];
+
+            // UI transitions
+            document.getElementById("start-screen").classList.add("hidden");
+            document.getElementById("results-screen").classList.add("hidden");
+            document.getElementById("quiz-screen").classList.remove("hidden");
+
+            renderCurrentQuestion();
+        }
+
+        function renderCurrentQuestion() {
+            state.mistakesOnCurrent = 0;
+            state.isQuestionSolved = false;
+
+            // Reset common UI elements
+            document.getElementById("mistake-count").textContent = "0";
+            document.getElementById("attempts-badge").className = "text-xs font-extrabold px-3 py-1.5 rounded-xl bg-amber-50 text-amber-700 border border-amber-200";
+            document.getElementById("hint-banner").classList.add("hidden");
+            document.getElementById("feedback-area").classList.add("hidden");
+
+            const totalAll = state.part1Questions.length + state.part2Questions.length;
+            const completedOverall = (state.currentPart === 1) 
+                ? state.currentIndex 
+                : state.part1Questions.length + state.currentIndex;
+            
+            const progressPercent = Math.round((completedOverall / totalAll) * 100);
+            document.getElementById("progress-bar").style.width = `${progressPercent}%`;
+
+            if (state.currentPart === 1) {
+                renderPart1Question();
+            } else {
+                renderPart2Question();
+            }
+        }
+
+        /**
+         * ============================================================================
+         * PART 1 RENDERING & LOGIC (MCQs)
+         * ============================================================================
+         */
+        function renderPart1Question() {
+            const q = state.part1Questions[state.currentIndex];
+
+            document.getElementById("part-badge").textContent = "Part 1 of 2";
+            document.getElementById("header-title").textContent = "Listening Comprehension";
+            document.getElementById("instruction-text").textContent = "Listen carefully and select the word you hear:";
+            document.getElementById("q-current").textContent = state.currentIndex + 1;
+            document.getElementById("q-total").textContent = state.part1Questions.length;
+
+            document.getElementById("part1-container").classList.remove("hidden");
+            document.getElementById("part2-container").classList.add("hidden");
+
+            const container = document.getElementById("part1-container");
+            container.innerHTML = "";
+
+            const labels = ["A", "B", "C"];
+            q.options.forEach((word, idx) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.dataset.word = word;
+                btn.className = "mcq-option group flex items-center justify-between sm:justify-center gap-3 p-5 bg-white hover:bg-blue-50 border-2 border-slate-200 hover:border-blue-400 rounded-2xl shadow-sm transition-all active:scale-95 cursor-pointer";
+                btn.innerHTML = `
+                    <span class="w-9 h-9 rounded-xl bg-slate-100 group-hover:bg-blue-600 group-hover:text-white text-slate-600 font-black flex items-center justify-center transition-colors">
+                        ${labels[idx]}
+                    </span>
+                    <span class="text-xl sm:text-2xl font-extrabold text-slate-800 tracking-wide">${word}</span>
+                    <span class="w-9 sm:hidden"></span>
+                `;
+                btn.addEventListener("click", () => handlePart1Choice(word, btn));
+                container.appendChild(btn);
+            });
+
+            // Auto-play pronunciation when new question starts
+            setTimeout(() => speakText(q.target), 250);
+        }
+
+        function handlePart1Choice(selectedWord, btnElement) {
+            if (state.isQuestionSolved) return;
+
+            const q = state.part1Questions[state.currentIndex];
+
+            if (selectedWord === q.target) {
+                // Correct!
+                state.isQuestionSolved = true;
+                
+                // Highlight correct button and disable all options
+                document.querySelectorAll(".mcq-option").forEach(btn => {
+                    btn.disabled = true;
+                    if (btn.dataset.word === q.target) {
+                        btn.classList.remove("border-slate-200", "hover:bg-blue-50", "hover:border-blue-400");
+                        btn.classList.add("bg-emerald-50", "border-emerald-500", "ring-4", "ring-emerald-100");
+                    } else {
+                        btn.classList.add("opacity-50");
+                    }
+                });
+
+                recordQuestionResult(1, q.target);
+                showSuccessFeedback();
+            } else {
+                // Incorrect!
+                handleWrongAttempt(() => {
+                    // Reset question visual state for retry
+                    btnElement.classList.add("animate-shake", "bg-rose-50", "border-rose-400");
+                    setTimeout(() => {
+                        btnElement.classList.remove("animate-shake", "bg-rose-50", "border-rose-400");
+                    }, 550);
+                }, q.target);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * PART 2 RENDERING & LOGIC (Sentence Unscramble)
+         * ============================================================================
+         */
+        function renderPart2Question() {
+            const q = state.part2Questions[state.currentIndex];
+
+            document.getElementById("part-badge").textContent = "Part 2 of 2";
+            document.getElementById("header-title").textContent = "Sentence Builder";
+            document.getElementById("instruction-text").textContent = "Arrange the words in the correct order to match the audio:";
+            document.getElementById("q-current").textContent = state.currentIndex + 1;
+            document.getElementById("q-total").textContent = state.part2Questions.length;
+
+            document.getElementById("part1-container").classList.add("hidden");
+            document.getElementById("part2-container").classList.remove("hidden");
+
+            // Initialize token objects
+            state.availableTokens = q.scrambled.map((text, index) => ({
+                id: index,
+                text: text,
+                used: false
+            }));
+            state.selectedTokens = [];
+
+            renderPart2Board();
+
+            // Auto-play sentence audio when new question starts
+            setTimeout(() => speakText(q.sentence), 250);
+        }
+
+        function renderPart2Board() {
+            const q = state.part2Questions[state.currentIndex];
+            const slotsContainer = document.getElementById("sentence-slots");
+            const bankContainer = document.getElementById("word-bank");
+            const checkBtn = document.getElementById("check-sentence-btn");
+
+            slotsContainer.innerHTML = "";
+            bankContainer.innerHTML = "";
+
+            // Render slots corresponding to exact number of words in the sentence
+            for (let i = 0; i < q.tokens.length; i++) {
+                const selectedToken = state.selectedTokens[i];
+                if (selectedToken) {
+                    const chip = document.createElement("button");
+                    chip.type = "button";
+                    chip.disabled = state.isQuestionSolved;
+                    chip.className = "word-chip word-chip-selected px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-base sm:text-lg rounded-xl cursor-pointer animate-pop";
+                    chip.textContent = selectedToken.text;
+                    chip.addEventListener("click", () => removeTokenFromSlot(i));
+                    slotsContainer.appendChild(chip);
+                } else {
+                    const emptySlot = document.createElement("div");
+                    emptySlot.className = "h-11 min-w-[68px] px-3 border-2 border-dashed border-slate-300 bg-white/70 rounded-xl flex items-center justify-center text-xs font-bold text-slate-300";
+                    emptySlot.textContent = i + 1;
+                    slotsContainer.appendChild(emptySlot);
+                }
+            }
+
+            // Render scrambled word bank
+            state.availableTokens.forEach(token => {
+                const chip = document.createElement("button");
+                chip.type = "button";
+                chip.textContent = token.text;
+
+                if (token.used) {
+                    chip.disabled = true;
+                    chip.className = "px-4 py-2 bg-slate-200/60 text-transparent border border-slate-200 font-extrabold text-base sm:text-lg rounded-xl cursor-default";
+                } else {
+                    chip.disabled = state.isQuestionSolved;
+                    chip.className = "word-chip px-4 py-2 bg-white hover:bg-blue-50 text-slate-800 border-2 border-slate-200 hover:border-blue-400 font-extrabold text-base sm:text-lg rounded-xl cursor-pointer";
+                    chip.addEventListener("click", () => selectTokenFromBank(token.id));
+                }
+                bankContainer.appendChild(chip);
+            });
+
+            // Enable Check button only when all slots are filled
+            checkBtn.disabled = state.isQuestionSolved || (state.selectedTokens.length !== q.tokens.length);
+            document.getElementById("clear-slots-btn").disabled = state.isQuestionSolved || state.selectedTokens.length === 0;
+        }
+
+        function selectTokenFromBank(tokenId) {
+            if (state.isQuestionSolved) return;
+            const token = state.availableTokens.find(t => t.id === tokenId);
+            if (!token || token.used) return;
+
+            token.used = true;
+            state.selectedTokens.push(token);
+            renderPart2Board();
+        }
+
+        function removeTokenFromSlot(slotIndex) {
+            if (state.isQuestionSolved) return;
+            const removed = state.selectedTokens.splice(slotIndex, 1)[0];
+            if (removed) {
+                removed.used = false;
+            }
+            renderPart2Board();
+        }
+
+        function clearAllSlots() {
+            if (state.isQuestionSolved) return;
+            state.selectedTokens = [];
+            state.availableTokens.forEach(t => t.used = false);
+            renderPart2Board();
+        }
+
+        function checkPart2Sentence() {
+            if (state.isQuestionSolved) return;
+            const q = state.part2Questions[state.currentIndex];
+            if (state.selectedTokens.length !== q.tokens.length) return;
+
+            const userAnswer = state.selectedTokens.map(t => t.text).join(" ");
+            const correctAnswer = q.tokens.join(" ");
+
+            if (userAnswer === correctAnswer) {
+                state.isQuestionSolved = true;
+                
+                // Style slots green
+                const slotsContainer = document.getElementById("sentence-slots");
+                slotsContainer.classList.remove("border-slate-300", "bg-slate-50");
+                slotsContainer.classList.add("border-emerald-400", "bg-emerald-50/60");
+                renderPart2Board();
+
+                recordQuestionResult(2, q.sentence);
+                showSuccessFeedback();
+            } else {
+                handleWrongAttempt(() => {
+                    const slotsContainer = document.getElementById("sentence-slots");
+                    slotsContainer.classList.add("animate-shake", "border-rose-400", "bg-rose-50");
+                    setTimeout(() => {
+                        slotsContainer.classList.remove("animate-shake", "border-rose-400", "bg-rose-50");
+                        // Reset the question's entered words so student retries cleanly
+                        clearAllSlots();
+                    }, 550);
+                }, q.sentence);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * SHARED FEEDBACK, MISTAKE TRACKING & PROGRESSION
+         * ============================================================================
+         */
+        function handleWrongAttempt(resetVisualCallback, correctAnswerText) {
+            state.mistakesOnCurrent++;
+            playErrorSound();
+
+            const mistakeCounter = document.getElementById("mistake-count");
+            mistakeCounter.textContent = state.mistakesOnCurrent;
+
+            if (state.mistakesOnCurrent > MAX_MISTAKES) {
+                // Exceeded 3 allowed mistakes -> Reveal answer and require student to redo it
+                document.getElementById("attempts-badge").className = "text-xs font-extrabold px-3 py-1.5 rounded-xl bg-rose-100 text-rose-700 border border-rose-300";
+                document.getElementById("correct-answer-display").textContent = correctAnswerText;
+                document.getElementById("hint-banner").classList.remove("hidden");
+            }
+
+            resetVisualCallback();
+        }
+
+        function showSuccessFeedback() {
+            playSuccessSound();
+            document.getElementById("hint-banner").classList.add("hidden");
+
+            const praise = PRAISE_PHRASES[Math.floor(Math.random() * PRAISE_PHRASES.length)];
+            const feedbackArea = document.getElementById("feedback-area");
+            const feedbackIcon = document.getElementById("feedback-icon");
+            const feedbackTitle = document.getElementById("feedback-title");
+            const feedbackSubtitle = document.getElementById("feedback-subtitle");
+            const nextBtn = document.getElementById("next-btn");
+
+            feedbackArea.className = "mt-8 p-5 rounded-2xl border-2 border-emerald-300 bg-emerald-50 text-emerald-900 flex flex-col sm:flex-row items-center justify-between gap-4 animate-pop";
+            feedbackIcon.className = "w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-sm";
+            feedbackIcon.innerHTML = `
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path>
+                </svg>
+            `;
+            feedbackTitle.textContent = `${praise}!`;
+            feedbackSubtitle.textContent = state.mistakesOnCurrent === 0 
+                ? "Answered correctly on the first try!" 
+                : "Great persistence! You got it right.";
+
+            // Update button label if transitioning to Part 2 or finishing
+            const isLastInPart1 = state.currentPart === 1 && state.currentIndex === state.part1Questions.length - 1;
+            const isLastInPart2 = state.currentPart === 2 && state.currentIndex === state.part2Questions.length - 1;
+
+            if (isLastInPart1) {
+                nextBtn.innerHTML = "Continue to Part 2 &rarr;";
+            } else if (isLastInPart2) {
+                nextBtn.innerHTML = "View Final Results &rarr;";
+            } else {
+                nextBtn.innerHTML = "Next Question &rarr;";
+            }
+
+            feedbackArea.classList.remove("hidden");
+        }
+
+        function recordQuestionResult(part, promptText) {
+            state.resultsLog.push({
+                part: part,
+                prompt: promptText,
+                correctFirstTry: state.mistakesOnCurrent === 0,
+                mistakes: state.mistakesOnCurrent
+            });
+        }
+
+        function goToNextQuestion() {
+            if (!state.isQuestionSolved) return;
+
+            if (state.currentPart === 1) {
+                if (state.currentIndex < state.part1Questions.length - 1) {
+                    state.currentIndex++;
+                    renderCurrentQuestion();
+                } else {
+                    // Automatically transition to Part 2
+                    state.currentPart = 2;
+                    state.currentIndex = 0;
+                    // Reset Part 2 container border styles
+                    const slotsContainer = document.getElementById("sentence-slots");
+                    slotsContainer.classList.remove("border-emerald-400", "bg-emerald-50/60");
+                    slotsContainer.classList.add("border-slate-300", "bg-slate-50");
+                    renderCurrentQuestion();
+                }
+            } else {
+                if (state.currentIndex < state.part2Questions.length - 1) {
+                    state.currentIndex++;
+                    const slotsContainer = document.getElementById("sentence-slots");
+                    slotsContainer.classList.remove("border-emerald-400", "bg-emerald-50/60");
+                    slotsContainer.classList.add("border-slate-300", "bg-slate-50");
+                    renderCurrentQuestion();
+                } else {
+                    showFinalResults();
+                }
+            }
+        }
+
+        function showFinalResults() {
+            document.getElementById("progress-bar").style.width = "100%";
+            document.getElementById("quiz-screen").classList.add("hidden");
+            document.getElementById("results-screen").classList.remove("hidden");
+
+            const total = state.resultsLog.length;
+            const correctFirstTryCount = state.resultsLog.filter(r => r.correctFirstTry).length;
+            const neededRetryCount = total - correctFirstTryCount;
+
+            document.getElementById("stat-total").textContent = total;
+            document.getElementById("stat-correct").textContent = correctFirstTryCount;
+            document.getElementById("stat-incorrect").textContent = neededRetryCount;
+
+            const listContainer = document.getElementById("results-list");
+            listContainer.innerHTML = "";
+
+            state.resultsLog.forEach((item, index) => {
+                const row = document.createElement("div");
+                const isClean = item.correctFirstTry;
+                row.className = `flex items-center justify-between gap-3 p-3.5 rounded-xl border ${
+                    isClean ? "bg-emerald-50/50 border-emerald-200" : "bg-rose-50/50 border-rose-200"
+                }`;
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-7 h-7 rounded-lg text-xs font-black flex items-center justify-center shrink-0 ${
+                            isClean ? "bg-emerald-500 text-white" : "bg-rose-500 text-white"
+                        }">
+                            ${index + 1}
+                        </span>
+                        <div class="truncate">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 block">
+                                Part ${item.part}
+                            </span>
+                            <span class="text-sm sm:text-base font-bold text-slate-800 truncate block">
+                                ${item.prompt}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="shrink-0 text-right">
+                        ${isClean 
+                            ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-extrabold">Correct</span>`
+                            : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 text-xs font-extrabold">${item.mistakes} ${item.mistakes === 1 ? "Mistake" : "Mistakes"}</span>`
+                        }
+                    </div>
+                `;
+                listContainer.appendChild(row);
+            });
+        }
+
+        /**
+         * ============================================================================
+         * EVENT LISTENERS & KEYBOARD SHORTCUTS
+         * ============================================================================
+         */
+        document.getElementById("start-btn").addEventListener("click", async () => {
+            try { await Tone.start(); } catch (e) {}
+            initQuiz();
+        });
+
+        document.getElementById("restart-btn").addEventListener("click", () => {
+            initQuiz();
+        });
+
+        document.getElementById("play-audio-btn").addEventListener("click", () => {
+            if (state.currentPart === 1) {
+                const q = state.part1Questions[state.currentIndex];
+                if (q) speakText(q.target);
+            } else {
+                const q = state.part2Questions[state.currentIndex];
+                if (q) speakText(q.sentence);
+            }
+        });
+
+        document.getElementById("clear-slots-btn").addEventListener("click", clearAllSlots);
+        document.getElementById("check-sentence-btn").addEventListener("click", checkPart2Sentence);
+        document.getElementById("next-btn").addEventListener("click", goToNextQuestion);
+
+        // Desktop Keyboard Support (Enter to check sentence or advance to next question)
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+                const startVisible = !document.getElementById("start-screen").classList.contains("hidden");
+                const quizVisible = !document.getElementById("quiz-screen").classList.contains("hidden");
+
+                if (startVisible) {
+                    event.preventDefault();
+                    document.getElementById("start-btn").click();
+                    return;
+                }
+
+                if (quizVisible) {
+                    event.preventDefault();
+                    if (state.isQuestionSolved) {
+                        goToNextQuestion();
+                    } else if (state.currentPart === 2) {
+                        const q = state.part2Questions[state.currentIndex];
+                        if (q && state.selectedTokens.length === q.tokens.length) {
+                            checkPart2Sentence();
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
